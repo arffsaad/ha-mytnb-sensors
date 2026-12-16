@@ -187,3 +187,30 @@ jobs:
           fi
           git commit -m "Sync ${UPSTREAM}@${up::7}, renamed to ${NEW_DOMAIN}"
           git push
+
+      # The Marketplace reads versions and brand icons from GitHub releases,
+      # so publish one for the current state whenever it doesn't have one yet.
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git pull --ff-only --quiet || true
+          manifest="custom_components/${NEW_DOMAIN}/manifest.json"
+          [ -f "$manifest" ] || { echo "No renamed integration yet"; exit 0; }
+          version="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['version'])" "$manifest")"
+          up="$(cat .fork/upstream-sha)"
+          # Fingerprint of the integration's files: a new release is only made
+          # when they change, not when this workflow file is edited.
+          tree="$(git rev-parse HEAD:custom_components)"
+          if gh release view -R "$GITHUB_REPOSITORY" --json body -q .body 2>/dev/null | grep -q "integration-tree ${tree::12}"; then
+            echo "Latest release already has these files"
+            exit 0
+          fi
+          # Timestamped tag so versions always sort upwards, e.g. v1.5.0-fork.20261216.0930
+          tag="v${version}-fork.$(date -u +%Y%m%d.%H%M)"
+          gh release create "$tag" -R "$GITHUB_REPOSITORY" \
+            --target "$(git rev-parse HEAD)" \
+            --title "${NEW_NAME} ${version} (${up::7})" \
+            --notes "Automatic release of [${UPSTREAM}@${up::7}](https://github.com/${UPSTREAM}/commit/${up}), version ${version}, renamed to the \`${NEW_DOMAIN}\` domain.<br><sub>integration-tree ${tree::12}</sub>" \
+            --latest
