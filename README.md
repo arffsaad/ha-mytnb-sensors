@@ -1,3 +1,5 @@
+> **Fork note:** this is an automatically synced copy of [danieyal/ha-mytnb](https://github.com/danieyal/ha-mytnb), renamed to the `mytnb_sensors` domain ("myTNB Sensors") so it can be installed alongside other myTNB integrations. Report bugs upstream.
+
 # Home Assistant myTNB Integration
 
 A Home Assistant custom integration for [myTNB](https://www.mytnb.com.my). Monitor your Tenaga Nasional Berhad electricity accounts.

@@ -3,7 +3,7 @@
 The myTNB API returns roughly the past 30 days of daily consumption (kWh) and
 cost (RM). Home Assistant cannot backfill raw entity *state* history, but it can
 import long-term *statistics* with historical timestamps. We publish the daily
-series as external statistics (``mytnb:<account>_daily_energy`` /
+series as external statistics (``mytnb_sensors:<account>_daily_energy`` /
 ``..._daily_cost``) so history shows up immediately on install and the energy
 series is usable in the Energy dashboard.
 """

@@ -1,4 +1,4 @@
-"""Tests for the retry/backoff helper in custom_components/mytnb/retry.py."""
+"""Tests for the retry/backoff helper in custom_components/mytnb_sensors/retry.py."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from mytnb.exceptions import (
     RateLimitError,
 )
 
-from custom_components.mytnb.retry import _is_retryable, with_retry
+from custom_components.mytnb_sensors.retry import _is_retryable, with_retry
 
 
 def _noop_sleep() -> AsyncMock:

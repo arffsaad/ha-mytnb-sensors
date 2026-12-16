@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from mytnb.models import BillHistoryEntry, MeterReading
 
-from custom_components.mytnb.coordinator import MyTNBDataUpdateCoordinator
+from custom_components.mytnb_sensors.coordinator import MyTNBDataUpdateCoordinator
 from tests.conftest import (
     MockAccountUsage,
     MockCustomerAccount,
@@ -343,7 +343,7 @@ async def test_coordinator_retries_transient_account_fetch_failure(
     async def _no_sleep(_delay: float) -> None:
         return None
 
-    with patch("custom_components.mytnb.retry.asyncio.sleep", _no_sleep):
+    with patch("custom_components.mytnb_sensors.retry.asyncio.sleep", _no_sleep):
         mock_client.get_customer_accounts = AsyncMock(
             return_value=[MockCustomerAccount()]
         )
@@ -381,7 +381,7 @@ async def test_coordinator_retries_transient_discovery_failure(
     async def _no_sleep(_delay: float) -> None:
         return None
 
-    with patch("custom_components.mytnb.retry.asyncio.sleep", _no_sleep):
+    with patch("custom_components.mytnb_sensors.retry.asyncio.sleep", _no_sleep):
         data = await coordinator._async_update_data()
 
     assert discover_calls == 2  # retried once after the transient blip
@@ -411,7 +411,7 @@ async def test_coordinator_non_retryable_api_error_is_not_retried(
         return None
 
     with (
-        patch("custom_components.mytnb.retry.asyncio.sleep", _no_sleep),
+        patch("custom_components.mytnb_sensors.retry.asyncio.sleep", _no_sleep),
         pytest.raises(UpdateFailed),
     ):
         await coordinator._async_update_data()

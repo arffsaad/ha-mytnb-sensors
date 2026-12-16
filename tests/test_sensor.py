@@ -7,7 +7,7 @@ from unittest.mock import MagicMock
 
 from homeassistant.core import HomeAssistant
 
-from custom_components.mytnb.const import (
+from custom_components.mytnb_sensors.const import (
     ATTR_ACCOUNT_NUMBER,
     ATTR_ADDRESS,
     ATTR_BILL_DATE,
@@ -23,7 +23,7 @@ from custom_components.mytnb.const import (
     DOMAIN,
     MONETARY_SENSOR_KEYS,
 )
-from custom_components.mytnb.sensor import (
+from custom_components.mytnb_sensors.sensor import (
     SENSOR_DESCRIPTIONS,
     MyTNBSensor,
     async_setup_entry,
@@ -170,7 +170,7 @@ async def test_sensor_unique_id(hass: HomeAssistant) -> None:
         SENSOR_DESCRIPTIONS[0],
         "220123456789",
     )
-    assert sensor.unique_id == "mytnb_220123456789_current_usage"
+    assert sensor.unique_id == "mytnb_sensors_220123456789_current_usage"
 
 
 async def test_sensor_has_entity_name_and_device(hass: HomeAssistant) -> None:

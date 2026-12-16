@@ -27,9 +27,9 @@ from pytest_homeassistant_custom_component.components.recorder.common import (
     async_wait_recording_done,
 )
 
-from custom_components.mytnb import _async_relabel_currency
-from custom_components.mytnb.const import CONF_ACCOUNTS, DOMAIN
-from custom_components.mytnb.statistics import async_relabel_currency
+from custom_components.mytnb_sensors import _async_relabel_currency
+from custom_components.mytnb_sensors.const import CONF_ACCOUNTS, DOMAIN
+from custom_components.mytnb_sensors.statistics import async_relabel_currency
 from tests.conftest import make_account_dict
 
 _ENTRY_DATA = {
@@ -84,8 +84,8 @@ async def test_relabels_rm_statistics(hass: HomeAssistant) -> None:
     usage = registry.async_get_or_create(
         "sensor", DOMAIN, f"{DOMAIN}_220123456789_current_usage"
     ).entity_id
-    daily_cost = "mytnb:220123456789_daily_cost"
-    daily_energy = "mytnb:220123456789_daily_energy"
+    daily_cost = "mytnb_sensors:220123456789_daily_cost"
+    daily_energy = "mytnb_sensors:220123456789_daily_energy"
     other = "sensor.someone_elses_rm_sensor"
 
     _seed_statistic(hass, cost, "RM")
@@ -123,9 +123,9 @@ async def test_relabel_before_2025_11(hass: HomeAssistant) -> None:
     )
 
     with (
-        patch("custom_components.mytnb.statistics.get_instance", return_value=instance),
+        patch("custom_components.mytnb_sensors.statistics.get_instance", return_value=instance),
         patch(
-            "custom_components.mytnb.statistics.async_update_statistics_metadata", None
+            "custom_components.mytnb_sensors.statistics.async_update_statistics_metadata", None
         ),
     ):
         await async_relabel_currency(hass, {"sensor.cost"})

@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-DOMAIN = "mytnb"
+DOMAIN = "mytnb_sensors"
 PLATFORMS = ["sensor"]
 
 # Retry/backoff defaults for the integration's high-level API operations.

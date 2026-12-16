@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from homeassistant.core import HomeAssistant
 
-from custom_components.mytnb.statistics import _TZ, async_import_daily_statistics
+from custom_components.mytnb_sensors.statistics import _TZ, async_import_daily_statistics
 
 ACCOUNT = "220123456789"
 
@@ -55,9 +55,9 @@ def _patch_recorder(prior: dict | None = None):
 
     add_stats = MagicMock()
     return (
-        patch("custom_components.mytnb.statistics.get_instance", return_value=instance),
+        patch("custom_components.mytnb_sensors.statistics.get_instance", return_value=instance),
         patch(
-            "custom_components.mytnb.statistics.async_add_external_statistics",
+            "custom_components.mytnb_sensors.statistics.async_add_external_statistics",
             add_stats,
         ),
         add_stats,
@@ -85,11 +85,11 @@ async def test_first_import_energy_and_cost(hass: HomeAssistant) -> None:
         call.args[1]["statistic_id"]: call.args[2] for call in add_stats.call_args_list
     }
 
-    energy = by_id[f"mytnb:{ACCOUNT}_daily_energy"]
+    energy = by_id[f"mytnb_sensors:{ACCOUNT}_daily_energy"]
     assert [s["state"] for s in energy] == [10.0, 8.0]  # missing day skipped
     assert [s["sum"] for s in energy] == [10.0, 18.0]  # cumulative
 
-    cost = by_id[f"mytnb:{ACCOUNT}_daily_cost"]
+    cost = by_id[f"mytnb_sensors:{ACCOUNT}_daily_cost"]
     assert [s["state"] for s in cost] == [2.0, 3.0]
     assert [s["sum"] for s in cost] == [2.0, 5.0]
 
@@ -113,11 +113,11 @@ async def test_incremental_import_only_new_days(hass: HomeAssistant) -> None:
     # Pretend 2026-05-15 (and everything up to sum 18.0 / 5.0) is already stored.
     day15_ts = _day_ts(2026, 5, 15)
     prior = {
-        f"mytnb:{ACCOUNT}_daily_energy": {
-            f"mytnb:{ACCOUNT}_daily_energy": [{"sum": 18.0, "start": day15_ts}]
+        f"mytnb_sensors:{ACCOUNT}_daily_energy": {
+            f"mytnb_sensors:{ACCOUNT}_daily_energy": [{"sum": 18.0, "start": day15_ts}]
         },
-        f"mytnb:{ACCOUNT}_daily_cost": {
-            f"mytnb:{ACCOUNT}_daily_cost": [{"sum": 5.0, "start": day15_ts}]
+        f"mytnb_sensors:{ACCOUNT}_daily_cost": {
+            f"mytnb_sensors:{ACCOUNT}_daily_cost": [{"sum": 5.0, "start": day15_ts}]
         },
     }
 
@@ -129,11 +129,11 @@ async def test_incremental_import_only_new_days(hass: HomeAssistant) -> None:
         call.args[1]["statistic_id"]: call.args[2] for call in add_stats.call_args_list
     }
 
-    energy = by_id[f"mytnb:{ACCOUNT}_daily_energy"]
+    energy = by_id[f"mytnb_sensors:{ACCOUNT}_daily_energy"]
     assert [s["state"] for s in energy] == [4.0]  # only 2026-05-16
     assert [s["sum"] for s in energy] == [22.0]  # 18.0 + 4.0
 
-    cost = by_id[f"mytnb:{ACCOUNT}_daily_cost"]
+    cost = by_id[f"mytnb_sensors:{ACCOUNT}_daily_cost"]
     assert [s["sum"] for s in cost] == [6.5]  # 5.0 + 1.5
 
 

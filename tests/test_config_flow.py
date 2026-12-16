@@ -9,7 +9,7 @@ from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 
-from custom_components.mytnb.const import (
+from custom_components.mytnb_sensors.const import (
     CONF_ACCOUNT_NUMBER,
     CONF_ACCOUNTS,
     CONF_OWNER_NAME,
@@ -236,7 +236,7 @@ async def test_multiple_accounts_flow(
     flow_id = await _start_flow(hass)
 
     with patch(
-        "custom_components.mytnb.config_flow.mytnb.MyTNBClient.login",
+        "custom_components.mytnb_sensors.config_flow.mytnb.MyTNBClient.login",
         AsyncMock(return_value=mock_client),
     ):
         # Step 1: credentials
@@ -315,7 +315,7 @@ async def test_options_flow_update_accounts(
     mock_client.get_customer_accounts = AsyncMock(return_value=accounts)
 
     with patch(
-        "custom_components.mytnb.config_flow.mytnb.MyTNBClient.login",
+        "custom_components.mytnb_sensors.config_flow.mytnb.MyTNBClient.login",
         AsyncMock(return_value=mock_client),
     ):
         # Create entry with only Alice
@@ -331,7 +331,7 @@ async def test_options_flow_update_accounts(
 
     # Now open options and add Bob too
     with patch(
-        "custom_components.mytnb.config_flow.mytnb.MyTNBClient.login",
+        "custom_components.mytnb_sensors.config_flow.mytnb.MyTNBClient.login",
         AsyncMock(return_value=mock_client),
     ):
         result = await hass.config_entries.options.async_init(entry.entry_id)

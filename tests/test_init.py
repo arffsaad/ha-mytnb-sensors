@@ -9,12 +9,12 @@ from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.mytnb import (
+from custom_components.mytnb_sensors import (
     async_migrate_entry,
     async_setup_entry,
     async_unload_entry,
 )
-from custom_components.mytnb.const import (
+from custom_components.mytnb_sensors.const import (
     CONF_ACCOUNT_NUMBER,
     CONF_ACCOUNTS,
     CONF_OWNER_NAME,
@@ -51,7 +51,7 @@ async def test_setup_entry(hass: HomeAssistant, mock_mytnb_client) -> None:
 
     with (
         patch(
-            "custom_components.mytnb.MyTNBDataUpdateCoordinator",
+            "custom_components.mytnb_sensors.MyTNBDataUpdateCoordinator",
             return_value=MagicMock(
                 async_config_entry_first_refresh=AsyncMock(),
                 async_add_listener=MagicMock(),
@@ -143,7 +143,7 @@ async def test_migrate_entry_v1_to_v2(hass: HomeAssistant) -> None:
     hass.config_entries._entries[v1_entry.entry_id] = v1_entry
 
     with patch(
-        "custom_components.mytnb._validate_login",
+        "custom_components.mytnb_sensors._validate_login",
         AsyncMock(
             return_value=[
                 {CONF_ACCOUNT_NUMBER: "111111111111", CONF_OWNER_NAME: "Alice"},
@@ -179,7 +179,7 @@ async def test_migrate_entry_v1_failed(hass: HomeAssistant) -> None:
     )
 
     with patch(
-        "custom_components.mytnb._validate_login",
+        "custom_components.mytnb_sensors._validate_login",
         AsyncMock(side_effect=RuntimeError("API down")),
     ):
         result = await async_migrate_entry(hass, v1_entry)
@@ -223,11 +223,11 @@ async def test_setup_relabels_currency_first(hass: HomeAssistant) -> None:
 
     with (
         patch(
-            "custom_components.mytnb.async_relabel_currency",
+            "custom_components.mytnb_sensors.async_relabel_currency",
             AsyncMock(side_effect=lambda hass, ids: order.append("relabel")),
         ) as relabel,
         patch(
-            "custom_components.mytnb.MyTNBDataUpdateCoordinator",
+            "custom_components.mytnb_sensors.MyTNBDataUpdateCoordinator",
             return_value=coordinator,
         ),
         patch.object(hass.config_entries, "async_forward_entry_setups", AsyncMock()),
@@ -235,7 +235,7 @@ async def test_setup_relabels_currency_first(hass: HomeAssistant) -> None:
         assert await async_setup_entry(hass, entry) is True
 
     assert order == ["relabel", "refresh"]
-    assert relabel.await_args.args[1] == {"mytnb:220123456789_daily_cost"}
+    assert relabel.await_args.args[1] == {"mytnb_sensors:220123456789_daily_cost"}
 
 
 async def test_setup_without_recorder_skips_relabel(hass: HomeAssistant) -> None:
@@ -245,10 +245,10 @@ async def test_setup_without_recorder_skips_relabel(hass: HomeAssistant) -> None
 
     with (
         patch(
-            "custom_components.mytnb.async_relabel_currency", AsyncMock()
+            "custom_components.mytnb_sensors.async_relabel_currency", AsyncMock()
         ) as relabel,
         patch(
-            "custom_components.mytnb.MyTNBDataUpdateCoordinator",
+            "custom_components.mytnb_sensors.MyTNBDataUpdateCoordinator",
             return_value=MagicMock(async_config_entry_first_refresh=AsyncMock()),
         ),
         patch.object(hass.config_entries, "async_forward_entry_setups", AsyncMock()),
@@ -266,11 +266,11 @@ async def test_setup_survives_relabel_failure(hass: HomeAssistant) -> None:
 
     with (
         patch(
-            "custom_components.mytnb.async_relabel_currency",
+            "custom_components.mytnb_sensors.async_relabel_currency",
             AsyncMock(side_effect=RuntimeError("database locked")),
         ),
         patch(
-            "custom_components.mytnb.MyTNBDataUpdateCoordinator",
+            "custom_components.mytnb_sensors.MyTNBDataUpdateCoordinator",
             return_value=MagicMock(async_config_entry_first_refresh=AsyncMock()),
         ),
         patch.object(hass.config_entries, "async_forward_entry_setups", AsyncMock()),
