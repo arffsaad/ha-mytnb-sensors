@@ -1,0 +1,189 @@
+name: Sync upstream and rename
+
+# Keeps this fork in step with the original integration and re-applies the
+# domain rename (the Python script in the last step) after every upstream change.
+on:
+  schedule:
+    - cron: "23 */6 * * *"   # every 6 hours
+  workflow_dispatch:          # "Run workflow" button for an immediate sync
+
+permissions:
+  contents: write   # push the synced, renamed copy
+  actions: write    # switch off the upstream CI workflows in this fork
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: danieyal/ha-mytnb
+  UPSTREAM_BRANCH: master
+  OLD_DOMAIN: mytnb
+  NEW_DOMAIN: mytnb_sensors
+  NEW_NAME: "myTNB Sensors"
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      # The upstream CI/release workflows test the original "mytnb" layout and
+      # are not needed here, so they are switched off (harmless if already off).
+      - name: Switch off upstream workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for wf in .github/workflows/*.yml .github/workflows/*.yaml; do
+            [ -e "$wf" ] || continue
+            name="$(basename "$wf")"
+            [ "$name" = "sync-upstream.yml" ] && continue
+            gh workflow disable "$name" -R "$GITHUB_REPOSITORY" || true
+          done
+
+      - name: Pull upstream and rename
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git fetch --no-tags "https://github.com/${UPSTREAM}.git" "${UPSTREAM_BRANCH}"
+          up="$(git rev-parse FETCH_HEAD)"
+          if [ "$(cat .fork/upstream-sha 2>/dev/null || true)" = "$up" ]; then
+            echo "Already in step with ${UPSTREAM}@${up::7}"
+            exit 0
+          fi
+
+          # Replace everything except git data, this fork's workflows (.github)
+          # and the sync state (.fork) with the upstream files.
+          find . -mindepth 1 -maxdepth 1 ! -name .git ! -name .github ! -name .fork -exec rm -rf {} +
+          git archive "$up" | tar -x --exclude=.github --exclude=.fork
+
+          python3 - <<'RENAME_PY'
+          #!/usr/bin/env python3
+          """Rename this fork's Home Assistant integration so it can sit beside the
+          original (or another fork) without a domain clash.
+
+          Run from the repository root after the upstream files have been copied in.
+          Settings come from environment variables:
+            OLD_DOMAIN  the upstream integration domain        (default: mytnb)
+            NEW_DOMAIN  the domain this fork installs as        (e.g. mytnb_sensors)
+            NEW_NAME    the display name shown in Home Assistant (e.g. myTNB Sensors)
+            UPSTREAM    owner/repo of the original, for the README note
+
+          Only names that belong to the integration itself are changed. The external
+          `mytnb` Python library, its `python-mytnb` package name and logger, and TNB's
+          own web addresses (mytnb.com.my) are left alone.
+          """
+          import json
+          import os
+          import re
+          import shutil
+          import sys
+          from pathlib import Path
+
+          OLD = os.environ.get("OLD_DOMAIN", "mytnb")
+          NEW = os.environ["NEW_DOMAIN"]
+          NAME = os.environ["NEW_NAME"]
+          UPSTREAM = os.environ.get("UPSTREAM", "")
+
+          if not re.fullmatch(r"[a-z0-9_]+", NEW):
+              sys.exit(f"NEW_DOMAIN must be lowercase letters, digits and underscores: {NEW!r}")
+
+          root = Path(".")
+          old_dir = root / "custom_components" / OLD
+          new_dir = root / "custom_components" / NEW
+          if old_dir.is_dir():
+              if new_dir.exists():
+                  shutil.rmtree(new_dir)
+              old_dir.rename(new_dir)
+          if not new_dir.is_dir():
+              sys.exit(f"custom_components/{OLD} not found: has the upstream layout changed?")
+
+          TEXT = {".py", ".json", ".md", ".toml", ".yaml", ".yml", ".txt", ".ini", ".cfg"}
+
+          # Replacements applied to every text file of the integration and its tests.
+          RULES = [
+              # module paths: custom_components.mytnb / custom_components/mytnb
+              (re.compile(rf"custom_components([./]){OLD}\b"), rf"custom_components\g<1>{NEW}"),
+              # the DOMAIN constant
+              (re.compile(rf'^(DOMAIN\s*(?::\s*\w+\s*)?=\s*)["\']{OLD}["\']', re.M), rf'\g<1>"{NEW}"'),
+              # statistic ids written as literals ("mytnb:..."), mostly in tests and docs
+              (re.compile(rf'(["\'`]|\bf["\']){OLD}:'), rf"\g<1>{NEW}:"),
+          ]
+          # In tests the domain is sometimes written as a bare string literal.
+          TEST_RULES = [
+              (re.compile(rf'(?<![\w.-])(["\']){OLD}\1'), rf"\g<1>{NEW}\g<1>"),
+              # unique ids built as f"{DOMAIN}_<account>_..." appear as literals in tests
+              (re.compile(rf'(["\']){OLD}_(?=\d)'), rf"\g<1>{NEW}_"),
+          ]
+
+
+          def rewrite(path: Path, rules) -> None:
+              text = path.read_text(encoding="utf-8")
+              new = text
+              for pattern, repl in rules:
+                  new = pattern.sub(repl, new)
+              if new != text:
+                  path.write_text(new, encoding="utf-8")
+                  print("updated", path)
+
+
+          for base, rules in ((new_dir, RULES), (root / "tests", RULES + TEST_RULES)):
+              if base.is_dir():
+                  for p in base.rglob("*"):
+                      if p.is_file() and p.suffix in TEXT:
+                          rewrite(p, rules)
+          for p in root.glob("*"):
+              if p.is_file() and p.suffix in {".toml", ".ini", ".cfg"}:
+                  rewrite(p, RULES)
+
+          # manifest.json: domain and display name (library loggers/requirements untouched)
+          mf = new_dir / "manifest.json"
+          manifest = json.loads(mf.read_text(encoding="utf-8"))
+          manifest["domain"] = NEW
+          manifest["name"] = NAME
+          mf.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+          # hacs.json: name shown in HACS
+          hj = root / "hacs.json"
+          hacs = json.loads(hj.read_text(encoding="utf-8")) if hj.exists() else {}
+          hacs["name"] = NAME
+          hj.write_text(json.dumps(hacs, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+          # README: say what this fork is
+          readme = root / "README.md"
+          note = (
+              f"> **Fork note:** this is an automatically synced copy of "
+              f"[{UPSTREAM}](https://github.com/{UPSTREAM}), renamed to the `{NEW}` domain "
+              f"(\"{NAME}\") so it can be installed alongside other myTNB integrations. "
+              f"Report bugs upstream.\n\n"
+          )
+          if readme.exists():
+              body = readme.read_text(encoding="utf-8")
+              if not body.startswith("> **Fork note:**"):
+                  readme.write_text(note + body, encoding="utf-8")
+
+          # Final check: nothing integration-internal still says the old domain.
+          leftover = []
+          for p in new_dir.rglob("*"):
+              if p.is_file() and p.suffix in TEXT:
+                  for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+                      if re.search(rf'custom_components[./]{OLD}\b|DOMAIN\s*=\s*["\']{OLD}["\']|"domain":\s*"{OLD}"', line):
+                          leftover.append(f"{p}:{n}: {line.strip()}")
+          if leftover:
+              sys.exit("old domain still present:\n" + "\n".join(leftover))
+          print(f"renamed {OLD} -> {NEW} ({NAME})")
+          RENAME_PY
+          mkdir -p .fork
+          echo "$up" > .fork/upstream-sha
+
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nothing to commit"
+            exit 0
+          fi
+          git commit -m "Sync ${UPSTREAM}@${up::7}, renamed to ${NEW_DOMAIN}"
+          git push
